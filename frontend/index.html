@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Discussion Board</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <!-- Bootstrap CSS -->
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+</head>
+<body class="bg-light">
+
+<div class="container py-4">
+  <h1 class="text-center mb-4"> Discussion Board</h1>
+
+  <!-- Register -->
+  <div class="card mb-3">
+    <div class="card-header">Register</div>
+    <div class="card-body">
+      <form id="registerForm">
+        <input type="text" id="regUsername" class="form-control mb-2" placeholder="Username" required>
+        <input type="password" id="regPassword" class="form-control mb-2" placeholder="Password" required>
+        <button type="submit" class="btn btn-primary">Register</button>
+      </form>
+      <div id="registerMsg" class="mt-2"></div>
+    </div>
+  </div>
+
+  <!-- Login -->
+  <div class="card mb-3">
+    <div class="card-header">Login</div>
+    <div class="card-body">
+      <form id="loginForm">
+        <input type="text" id="loginUsername" class="form-control mb-2" placeholder="Username" required>
+        <input type="password" id="loginPassword" class="form-control mb-2" placeholder="Password" required>
+        <button type="submit" class="btn btn-success">Login</button>
+      </form>
+      <div id="loginMsg" class="mt-2"></div>
+    </div>
+  </div>
+
+  <!-- New Thread -->
+  <div class="card mb-3">
+    <div class="card-header">Create a Thread</div>
+    <div class="card-body">
+      <form id="threadForm">
+        <input type="text" id="threadTitle" class="form-control mb-2" placeholder="Thread Title" required>
+        <textarea id="threadContent" class="form-control mb-2" placeholder="Thread Content" required></textarea>
+        <input type="text" id="threadAuthor" class="form-control mb-2" placeholder="Author" required>
+        <button type="submit" class="btn btn-warning">Post Thread</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Threads -->
+  <div class="card">
+    <div class="card-header">All Threads</div>
+    <div class="card-body" id="threadsContainer">
+      <p>No threads yet.</p>
+    </div>
+  </div>
+</div>
+
+<!-- Bootstrap JS + Fetch API logic -->
+<script>
+const apiUrl = "http://localhost:3000/api";
+
+// Register
+document.getElementById("registerForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const username = document.getElementById("regUsername").value;
+  const password = document.getElementById("regPassword").value;
+
+  const res = await fetch(apiUrl + "/register", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ username, password })
+  });
+  const data = await res.json();
+  document.getElementById("registerMsg").textContent = data.message || data.error;
+});
+
+// Login
+document.getElementById("loginForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const username = document.getElementById("loginUsername").value;
+  const password = document.getElementById("loginPassword").value;
+
+  const res = await fetch(apiUrl + "/login", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ username, password })
+  });
+  const data = await res.json();
+  document.getElementById("loginMsg").textContent = data.message || data.error;
+});
+
+// Create Thread
+document.getElementById("threadForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const title = document.getElementById("threadTitle").value;
+  const content = document.getElementById("threadContent").value;
+  const author = document.getElementById("threadAuthor").value;
+
+  const res = await fetch(apiUrl + "/threads", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ title, content, author })
+  });
+  await res.json();
+  loadThreads();
+});
+
+// Load Threads
+async function loadThreads() {
+  const res = await fetch(apiUrl + "/threads");
+  const threads = await res.json();
+  const container = document.getElementById("threadsContainer");
+  container.innerHTML = "";
+
+  threads.forEach(thread => {
+    const div = document.createElement("div");
+    div.className = "mb-3 p-3 border rounded bg-white";
+    div.innerHTML = `
+      <h5>${thread.title}</h5>
+      <p>${thread.content}</p>
+      <small class="text-muted">By ${thread.author} on ${new Date(thread.createdAt).toLocaleString()}</small>
+      <hr>
+      <h6>Responses:</h6>
+      <ul>
+        ${thread.responses.map(r => `<li>${r.content} — <i>${r.author}</i></li>`).join("")}
+      </ul>
+      <form onsubmit="replyToThread(event, '${thread._id}')">
+        <input type="text" id="replyAuthor-${thread._id}" placeholder="Your name" class="form-control mb-2" required>
+        <input type="text" id="replyContent-${thread._id}" placeholder="Your reply" class="form-control mb-2" required>
+        <button class="btn btn-sm btn-info">Reply</button>
+      </form>
+    `;
+    container.appendChild(div);
+  });
+}
+
+// Reply to thread
+async function replyToThread(e, threadId) {
+  e.preventDefault();
+  const author = document.getElementById(`replyAuthor-${threadId}`).value;
+  const content = document.getElementById(`replyContent-${threadId}`).value;
+
+  await fetch(apiUrl + `/threads/${threadId}/responses`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ author, content })
+  });
+  loadThreads();
+}
+
+// Load threads on page load
+loadThreads();
+</script>
+</body>
+</html>
